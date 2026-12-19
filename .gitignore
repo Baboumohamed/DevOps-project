@@ -221,4 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local DAST reports and evidence
+zap-reports/
+evidence/
 evidence/

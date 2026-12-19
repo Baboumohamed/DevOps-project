@@ -76,6 +76,8 @@ Every push and pull request to `main` runs a parallel `sast` job in GitHub Actio
 - **Semgrep** (`semgrep==1.190.0`): scans `app/` with `p/python` and `p/owasp-top-ten` rulesets and fails the build on blocking findings (`--error`).
 - **Reports:** `bandit-report.json` and `semgrep-report.json` are always uploaded as the `sast-reports` workflow artifact (even if the scan fails).
 
+In addition, `.github/workflows/dast.yml` runs a **DAST** scan using **OWASP ZAP** (`ghcr.io/zaproxy/zaproxy:2.17.1`) against the running container's OpenAPI schema (`http://api:8000/openapi.json`) on every push/pull request to `main` and via `workflow_dispatch`. Warnings do not fail the scan directly, but a gate step fails the build if any **High** (`riskcode: "3"`) alert is reported. HTML, JSON, and Markdown reports are always uploaded as the `dast-reports` workflow artifact.
+
 ## Kubernetes
 
 Deploy the API to a local [kind](https://kind.sigs.k8s.io/) cluster (exposed on http://localhost:8080):
