@@ -52,6 +52,26 @@ def test_get_note_not_found() -> None:
     assert response.status_code == 404
 
 
+def test_update_note() -> None:
+    created = client.post("/notes", json={"title": "Original", "content": "Body"}).json()
+    response = client.put(
+        f"/notes/{created['id']}",
+        json={"title": "Updated", "content": "New body"},
+    )
+    assert response.status_code == 200
+    updated = response.json()
+    assert updated["id"] == created["id"]
+    assert updated["title"] == "Updated"
+    assert updated["content"] == "New body"
+    assert updated["created_at"] == created["created_at"]
+    assert client.get(f"/notes/{created['id']}").json() == updated
+
+
+def test_update_note_not_found() -> None:
+    response = client.put("/notes/999", json={"title": "Missing", "content": "Body"})
+    assert response.status_code == 404
+
+
 def test_delete_note() -> None:
     created = client.post("/notes", json={"title": "Temp", "content": "Delete me"}).json()
     delete_resp = client.delete(f"/notes/{created['id']}")
