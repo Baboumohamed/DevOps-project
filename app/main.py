@@ -55,24 +55,6 @@ def get_note(note_id: int) -> Note:
     return note
 
 
-@app.put("/notes/{note_id}", response_model=Note)
-def update_note(note_id: int, payload: NoteCreate) -> Note:
-    note = notes.get(note_id)
-    if note is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Note {note_id} not found",
-        )
-    updated_note = Note(
-        id=note.id,
-        title=payload.title,
-        content=payload.content,
-        created_at=note.created_at,
-    )
-    notes[note_id] = updated_note
-    return updated_note
-
-
 @app.delete("/notes/{note_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_note(note_id: int) -> Response:
     if note_id not in notes:
