@@ -67,3 +67,11 @@ docker compose down
 - **Prometheus:** http://localhost:9090 (targets: http://localhost:9090/targets)
 - **Grafana:** http://localhost:3000 (default credentials: `admin` / `admin`; dashboard: **Notes API**)
 - **Jaeger UI:** http://localhost:16686 (service: `notes-api`)
+
+## Security
+
+Every push and pull request to `main` runs a parallel `sast` job in GitHub Actions (`.github/workflows/ci.yml`):
+
+- **Bandit** (`bandit==1.9.4`): scans `app/` for common Python security issues. Low-severity findings are reported; **Medium or High** findings (`-ll`) fail the build.
+- **Semgrep** (`semgrep==1.190.0`): scans `app/` with `p/python` and `p/owasp-top-ten` rulesets and fails the build on blocking findings (`--error`).
+- **Reports:** `bandit-report.json` and `semgrep-report.json` are always uploaded as the `sast-reports` workflow artifact (even if the scan fails).
