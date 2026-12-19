@@ -1,5 +1,7 @@
 # DevOps-project
 
+[![CI](https://github.com/Baboumohamed/DevOps-project/actions/workflows/ci.yml/badge.svg)](https://github.com/Baboumohamed/DevOps-project/actions/workflows/ci.yml)
+
 ## Run locally
 
 ```powershell
