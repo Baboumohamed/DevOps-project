@@ -102,3 +102,16 @@ Delete the cluster when done:
 ```powershell
 kind delete cluster --name notes
 ```
+
+## CD
+
+On every push to `main` (or manual `workflow_dispatch`), `.github/workflows/cd.yml` runs two jobs (never on pull requests):
+
+1. **`publish`**: builds the Docker image and pushes `<dockerhub-username>/notes-api` to Docker Hub tagged with `latest`, `sha-<short-sha>`, and `<full-sha>` using repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`.
+2. **`deploy`**: creates a `kind` cluster using `k8s/kind-config.yaml`, applies the manifests in `k8s/`, overrides the deployment image in the runner to the published SHA tag, waits for rollout, and smoke-tests `/health` and `/metrics` on `http://localhost:8080`.
+
+Pull and run the published image locally:
+
+```powershell
+docker run -p 8000:8000 <dockerhub-username>/notes-api:latest
+```
