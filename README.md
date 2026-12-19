@@ -36,3 +36,32 @@ To export traces over OTLP HTTP (e.g., to Jaeger or an OpenTelemetry Collector),
 $env:OTEL_EXPORTER_OTLP_ENDPOINT = "http://localhost:4318"
 uvicorn app.main:app --reload
 ```
+
+## Docker
+
+Build and run the API container standalone:
+
+```powershell
+docker build -t notes-api:local .
+docker run --rm -p 8000:8000 notes-api:local
+```
+
+Start the full local observability stack (API, Prometheus, Grafana, Jaeger):
+
+```powershell
+docker compose up -d --build
+docker compose ps
+```
+
+Stop the stack:
+
+```powershell
+docker compose down
+```
+
+### Local URLs
+
+- **API docs (Swagger UI):** http://localhost:8001/docs
+- **Prometheus:** http://localhost:9090 (targets: http://localhost:9090/targets)
+- **Grafana:** http://localhost:3000 (default credentials: `admin` / `admin`; dashboard: **Notes API**)
+- **Jaeger UI:** http://localhost:16686 (service: `notes-api`)
