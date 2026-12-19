@@ -75,3 +75,30 @@ Every push and pull request to `main` runs a parallel `sast` job in GitHub Actio
 - **Bandit** (`bandit==1.9.4`): scans `app/` for common Python security issues. Low-severity findings are reported; **Medium or High** findings (`-ll`) fail the build.
 - **Semgrep** (`semgrep==1.190.0`): scans `app/` with `p/python` and `p/owasp-top-ten` rulesets and fails the build on blocking findings (`--error`).
 - **Reports:** `bandit-report.json` and `semgrep-report.json` are always uploaded as the `sast-reports` workflow artifact (even if the scan fails).
+
+## Kubernetes
+
+Deploy the API to a local [kind](https://kind.sigs.k8s.io/) cluster (exposed on http://localhost:8080):
+
+```powershell
+kind create cluster --config k8s/kind-config.yaml
+docker build -t notes-api:local .
+kind load docker-image notes-api:local --name notes
+kubectl apply -f k8s/namespace.yaml -f k8s/deployment.yaml -f k8s/service.yaml
+kubectl -n notes rollout status deployment/notes-api
+kubectl -n notes get pods,svc -o wide
+```
+
+Verify the deployment:
+
+```powershell
+curl.exe http://localhost:8080/health
+curl.exe -s http://localhost:8080/metrics | Select-Object -First 10
+kubectl -n notes logs deploy/notes-api --tail 5
+```
+
+Delete the cluster when done:
+
+```powershell
+kind delete cluster --name notes
+```
