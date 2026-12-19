@@ -82,3 +82,19 @@ def test_create_note_invalid_payload(payload: dict) -> None:
 def test_get_note_invalid_id() -> None:
     response = client.get("/notes/not-an-int")
     assert response.status_code == 422
+
+
+def test_metrics_endpoint() -> None:
+    client.get("/health")
+    response = client.get("/metrics")
+    assert response.status_code == 200
+    assert "http_requests_total" in response.text
+    assert 'path="/metrics"' not in response.text
+
+
+def test_metrics_uses_route_template() -> None:
+    client.get("/notes/42")
+    response = client.get("/metrics")
+    assert response.status_code == 200
+    assert 'path="/notes/{note_id}"' in response.text
+    assert 'path="/notes/42"' not in response.text
