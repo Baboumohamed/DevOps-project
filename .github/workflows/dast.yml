@@ -1,0 +1,96 @@
+name: DAST
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  zap-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Build Docker image
+        run: docker build -t notes-api:dast .
+
+      - name: Start API container on isolated network
+        run: |
+          docker network create dast
+          docker run -d --name api --network dast notes-api:dast
+          if ! docker run --rm --network dast curlimages/curl:8.11.1 sh -c \
+            'for i in $(seq 1 30); do curl -sf http://api:8000/health && echo "" && exit 0; sleep 2; done; exit 1'; then
+            echo "API failed to become healthy within 60s"
+            docker logs api
+            exit 1
+          fi
+
+      - name: Prepare report directory
+        run: |
+          mkdir -p zap-reports
+          chmod 777 zap-reports
+
+      - name: Run OWASP ZAP API scan
+        run: |
+          docker run --rm --network dast \
+            -v "$PWD/zap-reports:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:2.17.1 \
+            zap-api-scan.py -t http://api:8000/openapi.json -f openapi \
+            -r zap-report.html -J zap-report.json -w zap-report.md -I
+
+      - name: Gate on High-risk alerts
+        run: |
+          python3 - <<'EOF'
+          import json
+          import sys
+          from collections import Counter
+
+          with open("zap-reports/zap-report.json", encoding="utf-8") as f:
+              report = json.load(f)
+
+          risk_names = {"3": "High", "2": "Medium", "1": "Low", "0": "Informational"}
+          counts = Counter()
+          high_alerts = []
+
+          for site in report.get("site", []):
+              for alert in site.get("alerts", []):
+                  code = str(alert.get("riskcode", ""))
+                  label = risk_names.get(code, f"Unknown({code})")
+                  counts[label] += 1
+                  if code == "3":
+                      high_alerts.append(alert.get("alert", alert.get("name", "unnamed")))
+
+          print("OWASP ZAP alert summary by risk level:")
+          for label in ("High", "Medium", "Low", "Informational"):
+              print(f"  {label}: {counts[label]}")
+
+          if high_alerts:
+              print("\nHigh-risk alerts found (failing build):")
+              for name in high_alerts:
+                  print(f"  - {name}")
+              sys.exit(1)
+
+          print("\nNo High-risk alerts found.")
+          EOF
+
+      - name: Upload DAST reports
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: dast-reports
+          path: zap-reports/
+
+      - name: Show API logs and clean up
+        if: always()
+        run: |
+          docker logs api || true
+          docker rm -f api || true
+          docker network rm dast || true
