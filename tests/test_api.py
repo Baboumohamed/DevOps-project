@@ -112,3 +112,14 @@ def test_structured_json_logging(caplog: pytest.LogCaptureFixture) -> None:
     assert log_data["path"] == "/health"
     assert log_data["status"] == 200
     assert log_data["request_id"] == response.headers["X-Request-ID"]
+
+
+def test_log_contains_trace_id(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO, logger="notes_api"):
+        response = client.get("/notes/42")
+    assert response.status_code == 404
+    record = next(r for r in caplog.records if r.name == "notes_api")
+    log_data = json.loads(main.JsonFormatter().format(record))
+    assert isinstance(log_data["trace_id"], str)
+    assert len(log_data["trace_id"]) == 32
+    int(log_data["trace_id"], 16)
