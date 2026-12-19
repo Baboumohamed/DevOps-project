@@ -13,3 +13,11 @@ pytest
 ```powershell
 curl http://127.0.0.1:8000/metrics
 ```
+
+## Logging
+
+Every request (except `/metrics`) emits one structured JSON line to stderr with an `X-Request-ID` header returned in the response:
+
+```json
+{"timestamp": "2026-12-19T15:22:33.075404+00:00", "level": "INFO", "logger": "notes_api", "message": "request completed", "method": "GET", "path": "/health", "status": 200, "duration_ms": 2.16, "request_id": "d5152142-03d8-464b-9fdd-85116266cbee"}
+```
