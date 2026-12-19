@@ -1,4 +1,7 @@
+import json
+import logging
 import time
+import uuid
 from datetime import datetime, timezone
 from itertools import count
 
@@ -6,30 +9,47 @@ from fastapi import FastAPI, HTTPException, Request, Response, status
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel, Field
 
+_STD_ATTRS = frozenset(logging.LogRecord("", 0, "", 0, "", (), None).__dict__)
+
+
+class JsonFormatter(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        data = {"timestamp": datetime.now(timezone.utc).isoformat(), "level": record.levelname, "logger": record.name, "message": record.getMessage()}
+        data.update({k: v for k, v in record.__dict__.items() if k not in _STD_ATTRS})
+        if record.exc_info:
+            data["exception"] = self.formatException(record.exc_info)
+        return json.dumps(data, default=str)
+
+
+_handler = logging.StreamHandler()
+_handler.setFormatter(JsonFormatter())
+logger = logging.getLogger("notes_api")
+logger.setLevel(logging.INFO)
+logger.handlers = [_handler]
+
 app = FastAPI(title="Notes API", version="1.0.0")
 
-REQUEST_COUNT = Counter(
-    "http_requests_total",
-    "Total HTTP requests",
-    ["method", "path", "status"],
-)
-REQUEST_LATENCY = Histogram(
-    "http_request_duration_seconds",
-    "HTTP request latency in seconds",
-    ["method", "path"],
-)
+REQUEST_COUNT = Counter("http_requests_total", "Total HTTP requests", ["method", "path", "status"])
+REQUEST_LATENCY = Histogram("http_request_duration_seconds", "HTTP request latency in seconds", ["method", "path"])
 
 
 @app.middleware("http")
 async def record_metrics(request: Request, call_next) -> Response:
     if request.url.path == "/metrics":
         return await call_next(request)
-    start = time.perf_counter()
-    response = await call_next(request)
+    start, request_id = time.perf_counter(), str(uuid.uuid4())
+    try:
+        response = await call_next(request)
+    except Exception:
+        logger.exception("unhandled error", extra={"method": request.method, "path": request.url.path, "request_id": request_id})
+        raise
     route = request.scope.get("route")
-    path = route.path if route else request.url.path
+    path, duration = route.path if route else request.url.path, time.perf_counter() - start
     REQUEST_COUNT.labels(request.method, path, response.status_code).inc()
-    REQUEST_LATENCY.labels(request.method, path).observe(time.perf_counter() - start)
+    REQUEST_LATENCY.labels(request.method, path).observe(duration)
+    level = logging.ERROR if response.status_code >= 500 else logging.WARNING if response.status_code >= 400 else logging.INFO
+    logger.log(level, "request completed", extra={"method": request.method, "path": path, "status": response.status_code, "duration_ms": round(duration * 1000, 2), "request_id": request_id})
+    response.headers["X-Request-ID"] = request_id
     return response
 
 

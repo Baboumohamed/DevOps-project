@@ -1,3 +1,5 @@
+import json
+import logging
 from itertools import count
 
 import pytest
@@ -98,3 +100,15 @@ def test_metrics_uses_route_template() -> None:
     assert response.status_code == 200
     assert 'path="/notes/{note_id}"' in response.text
     assert 'path="/notes/42"' not in response.text
+
+
+def test_structured_json_logging(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO, logger="notes_api"):
+        response = client.get("/health")
+    assert response.status_code == 200
+    record = next(r for r in caplog.records if r.name == "notes_api")
+    log_data = json.loads(main.JsonFormatter().format(record))
+    assert log_data["method"] == "GET"
+    assert log_data["path"] == "/health"
+    assert log_data["status"] == 200
+    assert log_data["request_id"] == response.headers["X-Request-ID"]
